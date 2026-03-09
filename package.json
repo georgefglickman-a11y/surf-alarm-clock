@@ -1,0 +1,13 @@
+{
+  "name": "surf-alarm-clock",
+  "version": "1.0.0",
+  "description": "Alarm clock that only fires when surf conditions meet your threshold",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "express": "^4.18.2",
+    "node-fetch": "^2.7.0"
+  }
+}

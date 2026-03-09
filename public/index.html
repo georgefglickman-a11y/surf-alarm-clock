@@ -1,0 +1,482 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Surf Alarm Clock</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: #1a1a2e;
+      color: #eee;
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+    }
+
+    h1 {
+      font-size: 2rem;
+      color: #a8dadc;
+      margin-bottom: 8px;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+    }
+
+    .subtitle {
+      color: #888;
+      font-size: 0.85rem;
+      margin-bottom: 32px;
+    }
+
+    .card {
+      background: #16213e;
+      border: 1px solid #0f3460;
+      border-radius: 12px;
+      padding: 24px;
+      width: 100%;
+      max-width: 480px;
+      margin-bottom: 20px;
+    }
+
+    .card h2 {
+      font-size: 0.75rem;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      color: #a8dadc;
+      margin-bottom: 16px;
+    }
+
+    /* Search */
+    .search-row {
+      display: flex;
+      gap: 8px;
+    }
+
+    input[type="text"], input[type="time"] {
+      background: #0f3460;
+      border: 1px solid #1a5276;
+      color: #eee;
+      border-radius: 8px;
+      padding: 10px 14px;
+      font-size: 1rem;
+      outline: none;
+      width: 100%;
+    }
+
+    input[type="text"]:focus, input[type="time"]:focus {
+      border-color: #a8dadc;
+    }
+
+    button {
+      background: #e94560;
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      padding: 10px 18px;
+      font-size: 0.95rem;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background 0.2s;
+    }
+
+    button:hover { background: #c73652; }
+    button:disabled { background: #555; cursor: default; }
+
+    #search-results {
+      margin-top: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .result-item {
+      background: #0f3460;
+      border: 1px solid #1a5276;
+      border-radius: 8px;
+      padding: 10px 14px;
+      cursor: pointer;
+      transition: border-color 0.2s, background 0.2s;
+      font-size: 0.95rem;
+    }
+
+    .result-item:hover { border-color: #a8dadc; background: #16406e; }
+    .result-item.selected { border-color: #e94560; background: #2a1a2e; }
+
+    /* Selected spot display */
+    #selected-spot {
+      font-size: 1rem;
+      color: #a8dadc;
+      min-height: 1.4em;
+    }
+
+    /* Rating slider */
+    .rating-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      flex: 1;
+      height: 6px;
+      background: #0f3460;
+      border-radius: 4px;
+      outline: none;
+    }
+
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      background: #e94560;
+      cursor: pointer;
+    }
+
+    #rating-label {
+      min-width: 110px;
+      font-size: 0.9rem;
+      color: #a8dadc;
+    }
+
+    /* Time */
+    #alarm-time {
+      font-size: 1.2rem;
+      letter-spacing: 2px;
+    }
+
+    /* ARM button */
+    #arm-btn {
+      width: 100%;
+      padding: 16px;
+      font-size: 1.1rem;
+      letter-spacing: 3px;
+      text-transform: uppercase;
+      border-radius: 10px;
+      background: #e94560;
+    }
+
+    #arm-btn.armed {
+      background: #2ecc71;
+    }
+
+    #arm-btn.armed:hover { background: #27ae60; }
+
+    /* Status panel */
+    #status-panel {
+      text-align: center;
+      padding: 20px;
+    }
+
+    #status-label {
+      font-size: 1.4rem;
+      font-weight: bold;
+      letter-spacing: 3px;
+      text-transform: uppercase;
+      color: #a8dadc;
+    }
+
+    #status-label.firing {
+      color: #e94560;
+      animation: pulse-glow 0.8s ease-in-out infinite alternate;
+    }
+
+    @keyframes pulse-glow {
+      from { text-shadow: 0 0 4px #e94560; }
+      to   { text-shadow: 0 0 20px #e94560, 0 0 40px #e94560; }
+    }
+
+    #conditions-info {
+      margin-top: 12px;
+      font-size: 0.9rem;
+      color: #888;
+      min-height: 1.4em;
+    }
+
+    #current-rating-display {
+      margin-top: 8px;
+      font-size: 1rem;
+      color: #eee;
+      min-height: 1.4em;
+    }
+
+    #last-checked {
+      margin-top: 6px;
+      font-size: 0.75rem;
+      color: #555;
+    }
+  </style>
+</head>
+<body>
+
+<h1>🌊 Surf Alarm</h1>
+<p class="subtitle">Only wakes you when the waves are worth it</p>
+
+<!-- Spot Search -->
+<div class="card">
+  <h2>1. Choose Spot</h2>
+  <div class="search-row">
+    <input type="text" id="search-input" placeholder="Search spot (e.g. Mavericks)" />
+    <button id="search-btn">Search</button>
+  </div>
+  <div id="search-results"></div>
+  <div style="margin-top:12px; font-size:0.85rem; color:#888;">Selected: <span id="selected-spot">None</span></div>
+</div>
+
+<!-- Min Rating -->
+<div class="card">
+  <h2>2. Minimum Rating</h2>
+  <div class="rating-row">
+    <input type="range" id="rating-slider" min="0" max="6" value="3" step="1" />
+    <span id="rating-label">Poor to Fair (3)</span>
+  </div>
+</div>
+
+<!-- Alarm Time -->
+<div class="card">
+  <h2>3. Alarm Time</h2>
+  <input type="time" id="alarm-time" value="06:00" />
+</div>
+
+<!-- Arm Button -->
+<div class="card">
+  <button id="arm-btn">ARM ALARM</button>
+</div>
+
+<!-- Status -->
+<div class="card">
+  <h2>Status</h2>
+  <div id="status-panel">
+    <div id="status-label">IDLE</div>
+    <div id="current-rating-display"></div>
+    <div id="conditions-info"></div>
+    <div id="last-checked"></div>
+  </div>
+</div>
+
+<script>
+  const RATING_LABELS = ['Flat', 'Very Poor', 'Poor', 'Poor to Fair', 'Fair', 'Fair to Good', 'Good'];
+
+  let selectedSpot = null; // { name, spotId }
+  let armed = false;
+  let alarmFired = false;
+  let audioCtx = null;
+  let conditionsInterval = null;
+  let alarmInterval = null;
+
+  // --- Audio ---
+  function unlockAudio() {
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  }
+
+  function playAlarm() {
+    if (!audioCtx) return;
+    const freqs = [440, 550, 660];
+    freqs.forEach((freq, i) => {
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.frequency.value = freq;
+      osc.type = 'sine';
+      const t = audioCtx.currentTime + i * 0.4;
+      gain.gain.setValueAtTime(0, t);
+      gain.gain.linearRampToValueAtTime(0.6, t + 0.05);
+      gain.gain.linearRampToValueAtTime(0, t + 0.35);
+      osc.start(t);
+      osc.stop(t + 0.4);
+    });
+  }
+
+  // --- UI helpers ---
+  function setStatus(label, cls) {
+    const el = document.getElementById('status-label');
+    el.textContent = label;
+    el.className = cls || '';
+  }
+
+  function setConditionsInfo(text) {
+    document.getElementById('conditions-info').textContent = text;
+  }
+
+  function setCurrentRating(text) {
+    document.getElementById('current-rating-display').textContent = text;
+  }
+
+  function setLastChecked() {
+    const now = new Date();
+    document.getElementById('last-checked').textContent =
+      `Last checked: ${now.toLocaleTimeString()}`;
+  }
+
+  // --- Rating slider ---
+  const slider = document.getElementById('rating-slider');
+  const ratingLabel = document.getElementById('rating-label');
+  slider.addEventListener('input', () => {
+    const v = parseInt(slider.value);
+    ratingLabel.textContent = `${RATING_LABELS[v]} (${v})`;
+  });
+
+  // --- Search ---
+  document.getElementById('search-btn').addEventListener('click', async () => {
+    const q = document.getElementById('search-input').value.trim();
+    if (!q) return;
+    const btn = document.getElementById('search-btn');
+    btn.disabled = true;
+    btn.textContent = '...';
+    try {
+      const res = await fetch(`/api/search?q=${encodeURIComponent(q)}`);
+      const results = await res.json();
+      renderResults(results);
+    } catch (e) {
+      document.getElementById('search-results').innerHTML =
+        '<div style="color:#e94560;font-size:0.85rem;">Search failed</div>';
+    } finally {
+      btn.disabled = false;
+      btn.textContent = 'Search';
+    }
+  });
+
+  document.getElementById('search-input').addEventListener('keydown', e => {
+    if (e.key === 'Enter') document.getElementById('search-btn').click();
+  });
+
+  function renderResults(results) {
+    const container = document.getElementById('search-results');
+    container.innerHTML = '';
+    if (!results.length) {
+      container.innerHTML = '<div style="color:#888;font-size:0.85rem;">No results found</div>';
+      return;
+    }
+    results.forEach(r => {
+      const div = document.createElement('div');
+      div.className = 'result-item';
+      div.textContent = r.name;
+      div.addEventListener('click', () => selectSpot(r, div));
+      container.appendChild(div);
+    });
+  }
+
+  function selectSpot(spot, el) {
+    selectedSpot = spot;
+    document.getElementById('selected-spot').textContent = spot.name;
+    document.querySelectorAll('.result-item').forEach(d => d.classList.remove('selected'));
+    el.classList.add('selected');
+    fetchAndDisplayConditions();
+  }
+
+  // --- Conditions fetch ---
+  async function fetchCurrentRating() {
+    if (!selectedSpot) return null;
+    const res = await fetch(`/api/rating?spotId=${selectedSpot.spotId}`);
+    const data = await res.json();
+    const ratings = data?.data?.rating ?? [];
+    if (!ratings.length) return null;
+    const nowTs = Math.floor(Date.now() / 1000);
+    // Find closest past entry
+    const past = ratings.filter(r => r.timestamp <= nowTs);
+    const entry = past.length ? past[past.length - 1] : ratings[0];
+    return entry?.rating ?? null;
+  }
+
+  async function fetchAndDisplayConditions() {
+    if (!selectedSpot) return;
+    try {
+      const rating = await fetchCurrentRating();
+      if (rating) {
+        const label = RATING_LABELS[rating.value] ?? rating.key ?? 'Unknown';
+        setCurrentRating(`Current: ${label} (${rating.value})`);
+      } else {
+        setCurrentRating('Could not fetch conditions');
+      }
+    } catch (e) {
+      setCurrentRating('Error fetching conditions');
+    }
+    setLastChecked();
+  }
+
+  // --- ARM / DISARM ---
+  const armBtn = document.getElementById('arm-btn');
+  armBtn.addEventListener('click', () => {
+    unlockAudio(); // user gesture for audio
+    if (!armed) {
+      if (!selectedSpot) { alert('Please select a surf spot first.'); return; }
+      armed = true;
+      alarmFired = false;
+      armBtn.textContent = 'DISARM';
+      armBtn.classList.add('armed');
+      setStatus('ARMED');
+      setConditionsInfo(`Alarm set for ${document.getElementById('alarm-time').value}`);
+      startIntervals();
+    } else {
+      disarm();
+    }
+  });
+
+  function disarm() {
+    armed = false;
+    armBtn.textContent = 'ARM ALARM';
+    armBtn.classList.remove('armed');
+    setStatus('IDLE');
+    setConditionsInfo('');
+    clearIntervals();
+  }
+
+  function startIntervals() {
+    clearIntervals();
+    // Refresh conditions every 60s
+    conditionsInterval = setInterval(fetchAndDisplayConditions, 60000);
+    fetchAndDisplayConditions();
+    // Check alarm every 10s
+    alarmInterval = setInterval(checkAlarm, 10000);
+  }
+
+  function clearIntervals() {
+    clearInterval(conditionsInterval);
+    clearInterval(alarmInterval);
+  }
+
+  async function checkAlarm() {
+    if (!armed) return;
+    const now = new Date();
+    const hhmm = now.toTimeString().slice(0, 5); // "HH:MM"
+    const target = document.getElementById('alarm-time').value;
+    if (hhmm !== target) {
+      // Reset fired flag when minute has passed
+      if (alarmFired && hhmm !== target) alarmFired = false;
+      return;
+    }
+    if (alarmFired) return;
+    alarmFired = true;
+
+    const threshold = parseInt(slider.value);
+    try {
+      const rating = await fetchCurrentRating();
+      const value = rating?.value ?? 0;
+      const label = RATING_LABELS[value] ?? rating?.key ?? 'Unknown';
+      setCurrentRating(`Current: ${label} (${value})`);
+      setLastChecked();
+
+      if (value >= threshold) {
+        setStatus('CONDITIONS MET - ALARM FIRING', 'firing');
+        setConditionsInfo(`Rating ${value} >= threshold ${threshold}. Wake up!`);
+        playAlarm();
+      } else {
+        setStatus('CONDITIONS NOT MET - SKIPPING');
+        setConditionsInfo(`Rating ${value} < threshold ${threshold}. Go back to sleep.`);
+      }
+    } catch (e) {
+      setStatus('ERROR CHECKING CONDITIONS');
+      setConditionsInfo('Could not fetch surf data at alarm time.');
+    }
+  }
+</script>
+</body>
+</html>
